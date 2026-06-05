@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>会议回执统计 - 管理后台</title>
+<style>
+:root{--primary:#2B6CB0;--primary-light:#EBF4FF;--primary-dark:#2C5282;--success:#38A169;--success-light:#F0FFF4;--danger:#E53E3E;--danger-light:#FFF5F5;--gray-50:#F7FAFC;--gray-100:#EDF2F7;--gray-200:#E2E8F0;--gray-300:#CBD5E0;--gray-400:#A0AEC0;--gray-500:#718096;--gray-600:#4A5568;--gray-700:#2D3748;--shadow:0 4px 24px rgba(0,0,0,.08);--radius:16px;--radius-sm:12px}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft YaHei','PingFang SC',sans-serif;background:var(--gray-50);color:var(--gray-700);min-height:100vh;min-height:100dvh;-webkit-font-smoothing:antialiased}
+.header{position:sticky;top:0;z-index:100;background:linear-gradient(135deg,var(--primary),var(--primary-dark));color:#fff;padding:16px 20px;padding-top:calc(16px + env(safe-area-inset-top));text-align:center;box-shadow:0 2px 12px rgba(43,108,176,.3)}
+.header h1{font-size:18px;font-weight:600;letter-spacing:.5px}
+.header .sub{font-size:12px;opacity:.75;margin-top:4px}
+.stats{display:flex;gap:10px;padding:16px}
+.stat-card{flex:1;background:#fff;border-radius:var(--radius-sm);padding:14px 10px;text-align:center;box-shadow:var(--shadow)}
+.stat-card .stat-num{font-size:28px;font-weight:700}
+.stat-card .stat-label{font-size:11px;color:var(--gray-500);margin-top:2px}
+.stat-card.blue .stat-num{color:var(--primary)}
+.stat-card.green .stat-num{color:var(--success)}
+.stat-card.red .stat-num{color:var(--danger)}
+.progress-wrap{padding:0 16px 16px}
+.progress-bar{height:6px;background:var(--gray-200);border-radius:3px;overflow:hidden}
+.progress-bar .fill{height:100%;background:linear-gradient(90deg,var(--primary),var(--success));border-radius:3px;transition:width .5s ease}
+.progress-text{text-align:center;font-size:12px;color:var(--gray-500);margin-top:6px}
+.section{background:#fff;border-radius:var(--radius-sm);margin:0 16px 12px;overflow:hidden;box-shadow:var(--shadow)}
+.section-head{display:flex;align-items:center;padding:14px 16px;font-size:14px;font-weight:600;border-bottom:1px solid var(--gray-100)}
+.section-head .sh-icon{margin-right:8px}
+.section-head .sh-count{margin-left:auto;font-size:12px;font-weight:500;padding:2px 10px;border-radius:10px}
+.sh-count.green{background:var(--success-light);color:var(--success)}
+.sh-count.red{background:var(--danger-light);color:var(--danger)}
+.dept-row{display:flex;align-items:center;padding:14px 16px;border-bottom:1px solid var(--gray-100);font-size:14px;cursor:pointer;transition:background .15s}
+.dept-row:active{background:var(--gray-50)}
+.dept-row:last-child{border-bottom:none}
+.dept-row .dr-name{flex:1;font-weight:500}
+.dept-row .dr-leader{color:var(--gray-500);font-size:13px;margin-right:12px}
+.badge{display:inline-block;padding:3px 10px;border-radius:10px;font-size:11px;font-weight:600}
+.badge-green{background:var(--success-light);color:var(--success)}
+.badge-red{background:var(--danger-light);color:var(--danger)}
+.btn{display:block;width:100%;padding:16px;border:none;border-radius:var(--radius-sm);font-size:17px;font-weight:600;font-family:inherit;cursor:pointer;transition:all .2s}
+.btn:active{transform:scale(.98);opacity:.9}
+.btn-primary{background:linear-gradient(135deg,var(--primary),var(--primary-dark));color:#fff;box-shadow:0 4px 12px rgba(43,108,176,.3)}
+.btn-success{background:linear-gradient(135deg,var(--success),#2F855A);color:#fff;box-shadow:0 4px 12px rgba(56,161,105,.3)}
+.btn-outline{background:#fff;color:var(--gray-600);border:2px solid var(--gray-200)}
+.btn-danger{background:var(--danger);color:#fff}
+.btn:disabled{background:var(--gray-300)!important;color:var(--gray-500)!important;box-shadow:none!important;cursor:not-allowed;transform:none!important}
+.hidden{display:none!important}
+/* Modal */
+.modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.45);z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px}
+.modal-box{background:#fff;border-radius:var(--radius);width:100%;max-width:360px;padding:28px 24px 20px;box-shadow:0 12px 40px rgba(0,0,0,.18);max-height:90vh;overflow-y:auto}
+.modal-title{font-size:18px;font-weight:700;color:var(--gray-800);text-align:center;margin-bottom:6px}
+.modal-desc{font-size:13px;color:var(--gray-500);text-align:center;margin-bottom:20px}
+.modal-input{width:100%;padding:14px 16px;border:2px solid var(--gray-200);border-radius:var(--radius-sm);font-size:16px;font-family:inherit;outline:none;text-align:center;letter-spacing:3px;transition:border-color .2s}
+.modal-input:focus{border-color:var(--primary)}
+.modal-error{color:var(--danger);font-size:12px;text-align:center;margin-top:8px;min-height:18px}
+.modal-btns{display:flex;gap:12px;margin-top:18px}
+.modal-btns .btn{flex:1;padding:14px}
+/* Collect modal */
+.form-label{display:block;font-size:14px;font-weight:600;color:var(--gray-600);margin-bottom:10px}
+.form-input{width:100%;padding:14px 16px;border:2px solid var(--gray-200);border-radius:var(--radius-sm);font-size:16px;font-family:inherit;color:var(--gray-800);outline:none;transition:border-color .2s}
+.form-input:focus{border-color:var(--primary)}
+.radio-cards{display:flex;gap:12px}
+.radio-card{flex:1;border:2px solid var(--gray-200);border-radius:var(--radius-sm);padding:20px 12px;text-align:center;cursor:pointer;transition:all .25s;-webkit-user-select:none;user-select:none}
+.radio-card:active{transform:scale(.97)}
+.radio-card .rc-icon{font-size:32px;margin-bottom:8px;display:block}
+.radio-card .rc-label{font-size:15px;font-weight:600;color:var(--gray-700)}
+.radio-card.sel-yes{border-color:var(--success);background:var(--success-light)}
+.radio-card.sel-no{border-color:var(--danger);background:var(--danger-light)}
+/* QR Modal */
+.qr-img{text-align:center;margin:16px 0}
+.qr-img img{max-width:220px;border-radius:8px}
+.qr-url{font-size:12px;color:var(--gray-400);word-break:break-all;text-align:center;margin-top:8px}
+/* Roster Editor */
+.roster-editor-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:var(--gray-50);z-index:999;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.roster-editor-header{position:sticky;top:0;z-index:10;background:linear-gradient(135deg,var(--primary),var(--primary-dark));color:#fff;padding:14px 16px;padding-top:calc(14px + env(safe-area-inset-top));display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 12px rgba(43,108,176,.3)}
+.roster-editor-header h2{font-size:17px;font-weight:600}
+.roster-editor-header button{background:none;border:none;color:#fff;font-size:15px;font-weight:600;cursor:pointer;padding:4px 8px}
+.roster-toolbar{display:flex;gap:8px;padding:10px 16px;background:#fff;border-bottom:1px solid var(--gray-200);align-items:center}
+.roster-toolbar .rt-btn{padding:8px 14px;border:2px solid var(--gray-200);border-radius:8px;background:#fff;font-size:13px;font-weight:600;color:var(--gray-600);cursor:pointer;transition:all .2s;white-space:nowrap}
+.roster-toolbar .rt-btn:active{background:var(--primary-light);border-color:var(--primary);color:var(--primary)}
+.roster-toolbar .rt-btn.rt-active{background:var(--primary-light);border-color:var(--primary);color:var(--primary)}
+.roster-toolbar .rt-count{margin-left:auto;font-size:12px;color:var(--gray-400)}
+.roster-add-row{display:flex;gap:8px;padding:12px 16px;background:#fff;border-bottom:1px solid var(--gray-200)}
+.roster-add-row input{flex:1;padding:10px 12px;border:2px solid var(--gray-200);border-radius:8px;font-size:14px;font-family:inherit;outline:none}
+.roster-add-row input:focus{border-color:var(--primary)}
+.roster-add-row .btn-add{padding:10px 16px;border:none;border-radius:8px;background:var(--primary);color:#fff;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.roster-item{display:flex;align-items:center;padding:12px 16px;border-bottom:1px solid var(--gray-100);background:#fff}
+.roster-item .ri-num{width:28px;font-size:13px;color:var(--gray-400);text-align:center;flex-shrink:0}
+.roster-item .ri-info{flex:1;display:flex;gap:8px;align-items:center}
+.roster-item .ri-dept{font-size:14px;font-weight:600;color:var(--gray-700)}
+.roster-item .ri-leader{font-size:13px;color:var(--gray-500)}
+.roster-item .ri-del{width:32px;height:32px;border:none;background:var(--danger-light);color:var(--danger);border-radius:8px;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.roster-empty{text-align:center;padding:40px 20px;color:var(--gray-400);font-size:14px}
+.import-panel{background:#fff;padding:16px;border-bottom:1px solid var(--gray-200)}
+.import-tabs{display:flex;gap:0;margin-bottom:14px;border:2px solid var(--primary);border-radius:8px;overflow:hidden}
+.import-tab{flex:1;padding:10px 0;text-align:center;font-size:13px;font-weight:600;color:var(--primary);cursor:pointer;background:#fff;transition:all .2s}
+.import-tab.active{background:var(--primary);color:#fff}
+.import-hint{font-size:12px;color:var(--gray-500);margin-bottom:10px;line-height:1.6}
+.import-textarea{width:100%;height:140px;padding:12px;border:2px solid var(--gray-200);border-radius:8px;font-size:13px;font-family:Consolas,monospace;resize:vertical;outline:none;line-height:1.6}
+.import-textarea:focus{border-color:var(--primary)}
+.import-file-zone{border:2px dashed var(--gray-300);border-radius:8px;padding:28px 16px;text-align:center;cursor:pointer;transition:all .2s;position:relative}
+.import-file-zone:active{background:var(--primary-light);border-color:var(--primary)}
+.import-file-zone input{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.import-file-zone .ifz-icon{font-size:32px;display:block;margin-bottom:6px}
+.import-file-zone .ifz-text{font-size:14px;color:var(--gray-600);font-weight:500}
+.import-file-zone .ifz-sub{font-size:11px;color:var(--gray-400);margin-top:4px}
+.import-actions{display:flex;gap:10px;margin-top:12px}
+.import-actions .btn{flex:1;padding:12px;font-size:14px}
+.import-preview{margin-top:12px;background:var(--gray-50);border-radius:8px;padding:12px;max-height:200px;overflow-y:auto}
+.import-preview-title{font-size:13px;font-weight:600;color:var(--gray-600);margin-bottom:8px}
+.import-preview-item{display:flex;gap:8px;font-size:13px;padding:4px 0;border-bottom:1px solid var(--gray-100)}
+.import-preview-item:last-child{border-bottom:none}
+.import-preview-item .ip-dept{color:var(--gray-700);font-weight:500}
+.import-preview-item .ip-leader{color:var(--gray-500)}
+.import-preview-item .ip-err{color:var(--danger);font-style:italic}
+.fade-in{animation:fadeIn .4s ease both}
+@keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>会议回执统计</h1>
+  <div class="sub">管理后台</div>
+</div>
+<div id="main-content"></div>
+
+<!-- Password Modal -->
+<div id="pw-modal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <div class="modal-title">密码验证</div>
+    <div class="modal-desc" id="pw-desc">请输入管理密码</div>
+    <input class="modal-input" id="pw-input" type="password" placeholder="请输入密码" autocomplete="off">
+    <div class="modal-error" id="pw-error"></div>
+    <div class="modal-btns"><button class="btn btn-outline" onclick="closePw()">取消</button><button class="btn btn-primary" onclick="submitPw()">确认</button></div>
+  </div>
+</div>
+
+<!-- Collect Modal -->
+<div id="collect-modal" class="modal-overlay hidden">
+  <div class="modal-box" style="max-width:400px">
+    <div class="modal-title" id="cm-title">填写回执</div>
+    <div style="margin-bottom:16px">
+      <div class="form-label">负责人是否参会？</div>
+      <div class="radio-cards">
+        <div class="radio-card" id="rc-yes" onclick="pickAttend('yes')"><span class="rc-icon">&#9989;</span><div class="rc-label">参会</div></div>
+        <div class="radio-card" id="rc-no" onclick="pickAttend('no')"><span class="rc-icon">&#128221;</span><div class="rc-label">请假</div></div>
+      </div>
+    </div>
+    <div id="leave-section" class="hidden">
+      <div class="form-label">请假原因</div>
+      <input class="form-input" id="cm-reason" type="text" placeholder="请填写请假原因" maxlength="50">
+      <div style="margin-top:16px"><div class="form-label">是否派人代会？</div>
+      <div class="radio-cards">
+        <div class="radio-card" id="rc-sub-yes" onclick="pickSub('yes')"><span class="rc-icon">&#129309;</span><div class="rc-label">派人代会</div></div>
+        <div class="radio-card" id="rc-sub-no" onclick="pickSub('no')"><span class="rc-icon">&#128683;</span><div class="rc-label">不派人</div></div>
+      </div></div>
+      <div id="sub-section" class="hidden" style="margin-top:12px">
+        <div class="form-label">代会人姓名</div>
+        <input class="form-input" id="cm-subname" type="text" placeholder="请填写代会人姓名" maxlength="10">
+      </div>
+    </div>
+    <div class="modal-btns" style="margin-top:20px"><button class="btn btn-outline" onclick="closeCollect()">取消</button><button class="btn btn-primary" onclick="saveCollect()">确认保存</button></div>
+  </div>
+</div>
+
+<!-- QR Modal -->
+<div id="qr-modal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <div class="modal-title">扫码填写回执</div>
+    <div class="modal-desc">参会人扫描下方二维码即可自行填写回执</div>
+    <div class="qr-img"><img id="qr-img" src="" alt="QR Code"></div>
+    <div class="qr-url" id="qr-url"></div>
+    <div class="modal-btns"><button class="btn btn-outline" onclick="document.getElementById('qr-modal').classList.add('hidden')">关闭</button></div>
+  </div>
+</div>
+
+<!-- Roster Editor -->
+<div id="roster-editor" class="roster-editor-overlay hidden"></div>
+
+<script>
+// ===== State =====
+let departments = [];
+let receipts = {};
+let cmDept = '';
+let cmAttend = '';
+let cmSubChoice = '';
+let pwCallback = null;
+let refreshTimer = null;
+
+// ===== API Helpers =====
+async function api(url, opts = {}) {
+  const res = await fetch(url, {
+    headers: {'Content-Type': 'application/json'},
+    ...opts,
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || '请求失败');
+  return data;
+}
+
+// ===== Load & Render =====
+async function loadAndRender() {
+  try {
+    const [deptRes, progressRes] = await Promise.all([
+      api('/api/departments'),
+      api('/api/progress')
+    ]);
+    departments = deptRes;
+    receipts = {};
+    progressRes.submitted.forEach(s => { receipts[s.dept] = s.receipt; });
+    renderDashboard(progressRes);
+  } catch(e) {
+    document.getElementById('main-content').innerHTML = '<div style="padding:40px;text-align:center;color:var(--danger)">加载失败: ' + e.message + '</div>';
+  }
+}
+
+function renderDashboard(progress) {
+  const { total, submitted, notSubmitted } = progress;
+  const pct = total > 0 ? Math.round(submitted.length / total * 100) : 0;
+  let html = '';
+
+  html += '<div class="stats">';
+  html += '<div class="stat-card blue"><div class="stat-num">' + total + '</div><div class="stat-label">应提交</div></div>';
+  html += '<div class="stat-card green"><div class="stat-num">' + submitted.length + '</div><div class="stat-label">已提交</div></div>';
+  html += '<div class="stat-card red"><div class="stat-num">' + notSubmitted.length + '</div><div class="stat-label">未提交</div></div>';
+  html += '</div>';
+
+  html += '<div class="progress-wrap">';
+  html += '<div class="progress-bar"><div class="fill" style="width:' + pct + '%"></div></div>';
+  html += '<div class="progress-text">已收集 ' + submitted.length + '/' + total + ' (' + pct + '%)</div></div>';
+
+  if (submitted.length > 0) {
+    html += '<div class="section"><div class="section-head"><span class="sh-icon">&#9989;</span>已提交 <span class="sh-count green">' + submitted.length + '</span></div>';
+    submitted.forEach(s => {
+      const r = s.receipt;
+      html += '<div class="dept-row" onclick="openCollect(\'' + esc(s.dept) + '\')">';
+      html += '<div><div class="dr-name">' + s.dept;
+      if (r.attend === 'yes') html += ' <span class="badge badge-green">参会</span>';
+      else html += ' <span class="badge badge-red">请假</span>';
+      if (r.attend === 'no') html += '<div style="font-size:12px;color:var(--gray-400);margin-top:2px">' + r.reason + (r.substitute ? '，' + r.substitute + '代会' : '') + '</div>';
+      html += '</div></div><div class="dr-leader">' + s.leader + '</div></div>';
+    });
+    html += '</div>';
+  }
+
+  if (notSubmitted.length > 0) {
+    html += '<div class="section"><div class="section-head"><span class="sh-icon">&#8987;</span>未提交 <span class="sh-count red">' + notSubmitted.length + '</span></div>';
+    notSubmitted.forEach(ns => {
+      html += '<div class="dept-row" onclick="openCollect(\'' + esc(ns.dept) + '\')">';
+      html += '<div class="dr-name">' + ns.dept + '</div><div class="dr-leader">' + ns.leader + '</div></div>';
+    });
+    html += '</div>';
+  }
+
+  html += '<div style="padding:16px;text-align:center">';
+  html += '<button class="btn btn-primary" style="margin-bottom:12px" onclick="showQR()">&#128242; 扫码收集回执</button>';
+  html += '<button class="btn btn-success" style="margin-bottom:12px"' + (notSubmitted.length > 0 ? ' disabled' : '') + ' onclick="generateWord()">&#128196; 生成参会名单Word文档</button>';
+  html += '<button class="btn btn-outline" style="margin-bottom:12px" onclick="openRosterEditor()">&#128221; 修改部门名单</button>';
+  html += '<button class="btn btn-danger" style="margin-bottom:12px" onclick="clearAllReceipts()">&#128465; 清空所有回执</button>';
+  html += '</div>';
+
+  document.getElementById('main-content').innerHTML = html;
+}
+
+function esc(s) { return s.replace(/'/g, "\\'"); }
+
+// ===== Password =====
+function requirePw(desc, cb) {
+  pwCallback = cb;
+  document.getElementById('pw-desc').textContent = '「' + desc + '」需要管理密码授权';
+  document.getElementById('pw-input').value = '';
+  document.getElementById('pw-error').textContent = '';
+  document.getElementById('pw-modal').classList.remove('hidden');
+  setTimeout(() => document.getElementById('pw-input').focus(), 100);
+}
+function closePw() { document.getElementById('pw-modal').classList.add('hidden'); pwCallback = null; }
+function submitPw() {
+  const val = document.getElementById('pw-input').value;
+  const cb = pwCallback;
+  closePw();
+  if (cb) cb(val);
+}
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !document.getElementById('pw-modal').classList.contains('hidden')) submitPw();
+});
+
+// ===== Collect (Modal) =====
+function openCollect(deptName) {
+  cmDept = deptName;
+  cmAttend = '';
+  cmSubChoice = '';
+  const d = departments.find(d => d.dept === deptName);
+  document.getElementById('cm-title').textContent = deptName + (d ? ' - ' + d.leader : '');
+
+  // Reset UI
+  document.getElementById('rc-yes').className = 'radio-card';
+  document.getElementById('rc-no').className = 'radio-card';
+  document.getElementById('rc-sub-yes').className = 'radio-card';
+  document.getElementById('rc-sub-no').className = 'radio-card';
+  document.getElementById('leave-section').classList.add('hidden');
+  document.getElementById('sub-section').classList.add('hidden');
+  document.getElementById('cm-reason').value = '';
+  document.getElementById('cm-subname').value = '';
+
+  // Pre-fill existing
+  const existing = receipts[deptName];
+  if (existing) {
+    pickAttend(existing.attend);
+    if (existing.attend === 'no') {
+      setTimeout(() => {
+        document.getElementById('cm-reason').value = existing.reason || '';
+        if (existing.substitute) {
+          pickSub('yes');
+          setTimeout(() => { document.getElementById('cm-subname').value = existing.substitute; }, 50);
+        }
+      }, 50);
+    }
+  }
+
+  document.getElementById('collect-modal').classList.remove('hidden');
+}
+
+function pickAttend(v) {
+  cmAttend = v;
+  document.getElementById('rc-yes').className = 'radio-card' + (v === 'yes' ? ' sel-yes' : '');
+  document.getElementById('rc-no').className = 'radio-card' + (v === 'no' ? ' sel-no' : '');
+  document.getElementById('leave-section').classList.toggle('hidden', v !== 'no');
+  if (v === 'yes') { cmSubChoice = ''; document.getElementById('sub-section').classList.add('hidden'); }
+}
+
+function pickSub(v) {
+  cmSubChoice = v;
+  document.getElementById('rc-sub-yes').className = 'radio-card' + (v === 'yes' ? ' sel-yes' : '');
+  document.getElementById('rc-sub-no').className = 'radio-card' + (v === 'no' ? ' sel-no' : '');
+  document.getElementById('sub-section').classList.toggle('hidden', v !== 'yes');
+}
+
+function closeCollect() { document.getElementById('collect-modal').classList.add('hidden'); }
+
+async function saveCollect() {
+  if (!cmAttend) { alert('请选择参会或请假'); return; }
+  const entry = { attend: cmAttend, reason: '', substitute: '' };
+  if (cmAttend === 'no') {
+    const reason = document.getElementById('cm-reason').value.trim();
+    if (!reason) { alert('请填写请假原因'); return; }
+    entry.reason = reason;
+    if (cmSubChoice === 'yes') {
+      const sub = document.getElementById('cm-subname').value.trim();
+      if (!sub) { alert('请填写代会人姓名'); return; }
+      entry.substitute = sub;
+    }
+  }
+  try {
+    await api('/api/receipt/' + encodeURIComponent(cmDept), { method: 'POST', body: entry });
+    closeCollect();
+    loadAndRender();
+  } catch(e) { alert('保存失败: ' + e.message); }
+}
+
+// ===== QR Code =====
+function showQR() {
+  document.getElementById('qr-img').src = '/api/qrcode?' + Date.now();
+  document.getElementById('qr-url').textContent = '扫码或访问链接填写回执';
+  document.getElementById('qr-modal').classList.remove('hidden');
+}
+
+// ===== Generate Word =====
+function generateWord() {
+  requirePw('生成参会名单', async function(pw) {
+    try {
+      const res = await fetch('/api/word', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ password: pw })
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        alert(err.error || '操作失败');
+        return;
+      }
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = '参会名单.docx';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch(e) { alert('生成失败: ' + e.message); }
+  });
+}
+
+// ===== Clear All =====
+function clearAllReceipts() {
+  requirePw('清空所有回执', async function(pw) {
+    if (!confirm('确认清空所有回执数据？')) return;
+    try {
+      await api('/api/receipts', { method: 'DELETE', body: { password: pw } });
+      loadAndRender();
+    } catch(e) { alert(e.message); }
+  });
+}
+
+// ===== Roster Editor =====
+let rosterData = [];
+let importPreview = null;
+
+function openRosterEditor() {
+  requirePw('修改部门名单', function() {
+    rosterData = JSON.parse(JSON.stringify(departments));
+    importPreview = null;
+    renderRosterEditor();
+  });
+}
+
+function renderRosterEditor() {
+  let html = '<div class="roster-editor-header"><h2>编辑部门名单</h2><button onclick="saveRoster()">完成</button></div>';
+  html += '<div class="roster-toolbar">';
+  html += '<button class="rt-btn rt-active" id="rt-add" onclick="showRtPanel(\'add\')">手动添加</button>';
+  html += '<button class="rt-btn" id="rt-import" onclick="showRtPanel(\'import\')">导入名单</button>';
+  html += '<span class="rt-count">共 ' + rosterData.length + ' 个部门</span></div>';
+
+  html += '<div id="rp-add"><div class="roster-add-row"><input id="ra-dept" type="text" placeholder="部门名称"><input id="ra-leader" type="text" placeholder="负责人"><button class="btn-add" onclick="addRosterRow()">添加</button></div></div>';
+
+  html += '<div id="rp-import" class="hidden">';
+  html += '<div class="import-panel"><div class="import-tabs"><div class="import-tab active" id="it-paste" onclick="switchImport(\'paste\')">粘贴导入</div><div class="import-tab" id="it-file" onclick="switchImport(\'file\')">文件上传</div></div>';
+  html += '<div id="ip-paste"><div class="import-hint">从Excel复制两列数据（部门、负责人），粘贴到下方文本框。Tab或逗号分隔，表头自动跳过。</div><textarea class="import-textarea" id="import-text" placeholder="党风室&#9;蒋梦茵&#10;信访室&#9;邓道平"></textarea></div>';
+  html += '<div id="ip-file" class="hidden"><div class="import-hint">支持 .xls .xlsx .csv 文件。</div><div class="import-file-zone"><input type="file" id="import-file-input" accept=".xls,.xlsx,.csv" onchange="uploadRosterFile(this)"><span class="ifz-icon">&#128196;</span><div class="ifz-text">点击选择文件</div><div class="ifz-sub">xls / xlsx / csv</div></div></div>';
+  html += '<div class="import-actions"><button class="btn btn-outline" onclick="previewImport()">预览数据</button><button class="btn btn-primary" id="import-apply" onclick="applyImport()" disabled>确认导入</button></div>';
+  html += '<div id="import-preview-area" class="hidden"></div></div></div>';
+
+  if (rosterData.length === 0) {
+    html += '<div class="roster-empty">暂无部门</div>';
+  } else {
+    rosterData.forEach((d, i) => {
+      html += '<div class="roster-item"><div class="ri-num">' + (i+1) + '</div><div class="ri-info"><span class="ri-dept">' + d.dept + '</span><span class="ri-leader">' + d.leader + '</span></div><button class="ri-del" onclick="delRosterRow(' + i + ')">&#10005;</button></div>';
+    });
+  }
+  document.getElementById('roster-editor').innerHTML = html;
+  document.getElementById('roster-editor').classList.remove('hidden');
+}
+
+function showRtPanel(p) {
+  document.getElementById('rp-add').classList.toggle('hidden', p !== 'add');
+  document.getElementById('rp-import').classList.toggle('hidden', p !== 'import');
+  document.getElementById('rt-add').classList.toggle('rt-active', p === 'add');
+  document.getElementById('rt-import').classList.toggle('rt-active', p === 'import');
+}
+
+function addRosterRow() {
+  const dept = document.getElementById('ra-dept').value.trim();
+  const leader = document.getElementById('ra-leader').value.trim();
+  if (!dept || !leader) { alert('请输入部门名称和负责人'); return; }
+  rosterData.push({dept, leader});
+  renderRosterEditor();
+}
+
+function delRosterRow(i) {
+  if (!confirm('确认删除「' + rosterData[i].dept + '」？')) return;
+  rosterData.splice(i, 1);
+  renderRosterEditor();
+}
+
+function switchImport(mode) {
+  document.getElementById('it-paste').classList.toggle('active', mode === 'paste');
+  document.getElementById('it-file').classList.toggle('active', mode === 'file');
+  document.getElementById('ip-paste').classList.toggle('hidden', mode !== 'paste');
+  document.getElementById('ip-file').classList.toggle('hidden', mode !== 'file');
+  importPreview = null;
+}
+
+function parsePasteRows(text) {
+  const HEADER_KW = ['部门','单位','科室','处室','部门名称','单位名称','负责人','姓名','领导','序号','编号'];
+  const rows = text.split(/\r?\n/).map(l => l.indexOf('\t') >= 0 ? l.split('\t') : l.split(/[,，]/));
+  const valid = [], errors = [];
+  rows.forEach((row, i) => {
+    const ne = row.filter(c => c.trim());
+    if (!ne.length) return;
+    if (ne.some(c => HEADER_KW.includes(c.trim()))) return;
+    const dept = ne[0] ? ne[0].trim() : '';
+    const leader = ne[1] ? ne[1].trim() : '';
+    if (!dept) return;
+    if (!leader) { errors.push('第' + (i+1) + '行缺少负责人'); return; }
+    valid.push({dept, leader});
+  });
+  return {valid, errors};
+}
+
+function previewImport() {
+  const pastePanel = document.getElementById('ip-paste');
+  if (pastePanel && !pastePanel.classList.contains('hidden')) {
+    const text = document.getElementById('import-text').value;
+    if (!text.trim()) { alert('请先粘贴数据'); return; }
+    importPreview = parsePasteRows(text);
+  } else {
+    if (!importPreview) { alert('请先上传文件'); return; }
+  }
+  showImportPreview();
+}
+
+function showImportPreview() {
+  if (!importPreview) return;
+  const el = document.getElementById('import-preview-area');
+  let h = '<div class="import-preview-title">解析结果：' + importPreview.valid.length + ' 条有效';
+  if (importPreview.errors.length) h += '，' + importPreview.errors.length + ' 条异常';
+  h += '</div>';
+  importPreview.valid.forEach(it => { h += '<div class="import-preview-item"><span class="ip-dept">' + it.dept + '</span><span class="ip-leader">' + it.leader + '</span></div>'; });
+  importPreview.errors.forEach(e => { h += '<div class="import-preview-item"><span class="ip-err">' + e + '</span></div>'; });
+  el.innerHTML = h;
+  el.classList.remove('hidden');
+  document.getElementById('import-apply').disabled = !importPreview.valid.length;
+}
+
+async function uploadRosterFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  // Server-side parse
+  const fd = new FormData();
+  fd.append('file', file);
+  fd.append('password', '__preview__'); // just for parsing, will use real pw on apply
+  try {
+    // We parse locally with SheetJS for preview, then apply via API
+    // For simplicity, read as text/CSV for preview
+    const text = await file.text();
+    // Try to parse locally
+    if (file.name.endsWith('.csv') || file.name.endsWith('.txt')) {
+      importPreview = parsePasteRows(text);
+    } else {
+      // For xlsx, we'll just upload directly on apply
+      importPreview = { valid: [], errors: [], rawFile: file };
+    }
+    showImportPreview();
+  } catch(e) { alert('文件读取失败'); }
+}
+
+function applyImport() {
+  if (importPreview && importPreview.rawFile) {
+    // Upload file to server
+    applyImportFile();
+    return;
+  }
+  if (!importPreview || !importPreview.valid.length) return;
+  const action = rosterData.length === 0 ? 'replace' :
+    (confirm('当前已有 ' + rosterData.length + ' 个部门。\n\n确定=替换全部，取消=追加') ? 'replace' : 'append');
+  if (action === 'replace') {
+    rosterData = importPreview.valid.slice();
+  } else {
+    const existing = new Set(rosterData.map(d => d.dept));
+    let added = 0;
+    importPreview.valid.forEach(it => { if (!existing.has(it.dept)) { rosterData.push(it); existing.add(it.dept); added++; } });
+    alert('追加完成，新增 ' + added + ' 个部门');
+  }
+  importPreview = null;
+  renderRosterEditor();
+}
+
+async function applyImportFile() {
+  const file = importPreview.rawFile;
+  const mode = rosterData.length === 0 ? 'replace' :
+    (confirm('当前已有 ' + rosterData.length + ' 个部门。\n\n确定=替换全部，取消=追加') ? 'replace' : 'append');
+  const fd = new FormData();
+  fd.append('file', file);
+  fd.append('password', 'admin'); // will be verified on server
+  fd.append('mode', mode);
+  try {
+    const res = await fetch('/api/departments/import', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok) { alert(data.error || '导入失败'); return; }
+    // Reload departments from server and update local rosterData
+    departments = await api('/api/departments');
+    rosterData = JSON.parse(JSON.stringify(departments));
+    importPreview = null;
+    renderRosterEditor();
+  } catch(e) { alert('导入失败: ' + e.message); }
+}
+
+async function saveRoster() {
+  try {
+    const pw = await new Promise((resolve) => {
+      requirePw('保存部门名单', resolve);
+    });
+    await api('/api/departments', { method: 'PUT', body: { password: pw, departments: rosterData } });
+    document.getElementById('roster-editor').classList.add('hidden');
+    departments = rosterData.slice();
+    loadAndRender();
+  } catch(e) { alert('保存失败: ' + e.message); }
+}
+
+// ===== Auto Refresh =====
+function startRefresh() {
+  refreshTimer = setInterval(loadAndRender, 5000);
+}
+
+// ===== Init =====
+loadAndRender();
+startRefresh();
+</script>
+</body>
+</html>

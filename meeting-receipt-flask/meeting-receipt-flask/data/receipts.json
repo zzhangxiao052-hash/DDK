@@ -1,0 +1,17 @@
+{
+  "办公室": {
+    "attend": "yes",
+    "reason": "",
+    "substitute": ""
+  },
+  "第二纪检监察室": {
+    "attend": "yes",
+    "reason": "",
+    "substitute": ""
+  },
+  "组织部": {
+    "attend": "no",
+    "reason": "出差学习",
+    "substitute": "王代理"
+  }
+}

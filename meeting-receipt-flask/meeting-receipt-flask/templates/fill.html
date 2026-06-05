@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>会议回执填写</title>
+<style>
+:root{--primary:#2B6CB0;--primary-light:#EBF4FF;--primary-dark:#2C5282;--success:#38A169;--success-light:#F0FFF4;--danger:#E53E3E;--danger-light:#FFF5F5;--gray-50:#F7FAFC;--gray-100:#EDF2F7;--gray-200:#E2E8F0;--gray-300:#CBD5E0;--gray-400:#A0AEC0;--gray-500:#718096;--gray-600:#4A5568;--gray-700:#2D3748;--radius:16px;--radius-sm:12px}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft YaHei','PingFang SC',sans-serif;background:var(--gray-50);color:var(--gray-700);min-height:100vh;min-height:100dvh;-webkit-font-smoothing:antialiased}
+.header{position:sticky;top:0;z-index:100;background:linear-gradient(135deg,var(--primary),var(--primary-dark));color:#fff;padding:16px 20px;padding-top:calc(16px + env(safe-area-inset-top));text-align:center;box-shadow:0 2px 12px rgba(43,108,176,.3)}
+.header h1{font-size:18px;font-weight:600}
+.card{background:#fff;border-radius:var(--radius);padding:20px;box-shadow:0 4px 24px rgba(0,0,0,.08);margin:16px}
+.card-title{font-size:16px;font-weight:600;color:var(--gray-700);margin-bottom:16px}
+.form-label{display:block;font-size:14px;font-weight:600;color:var(--gray-600);margin-bottom:10px}
+.form-input{width:100%;padding:14px 16px;border:2px solid var(--gray-200);border-radius:var(--radius-sm);font-size:16px;font-family:inherit;color:var(--gray-800);outline:none;transition:border-color .2s}
+.form-input:focus{border-color:var(--primary)}
+.radio-cards{display:flex;gap:12px}
+.radio-card{flex:1;border:2px solid var(--gray-200);border-radius:var(--radius-sm);padding:20px 12px;text-align:center;cursor:pointer;transition:all .25s;-webkit-user-select:none;user-select:none}
+.radio-card:active{transform:scale(.97)}
+.radio-card .rc-icon{font-size:32px;margin-bottom:8px;display:block}
+.radio-card .rc-label{font-size:15px;font-weight:600;color:var(--gray-700)}
+.radio-card.sel-yes{border-color:var(--success);background:var(--success-light)}
+.radio-card.sel-no{border-color:var(--danger);background:var(--danger-light)}
+.btn{display:block;width:100%;padding:16px;border:none;border-radius:var(--radius-sm);font-size:17px;font-weight:600;font-family:inherit;cursor:pointer;transition:all .2s}
+.btn:active{transform:scale(.98);opacity:.9}
+.btn-primary{background:linear-gradient(135deg,var(--primary),var(--primary-dark));color:#fff;box-shadow:0 4px 12px rgba(43,108,176,.3)}
+.btn:disabled{background:var(--gray-300)!important;color:var(--gray-500)!important;box-shadow:none!important;cursor:not-allowed}
+.hidden{display:none!important}
+/* Dept list */
+.dept-list{margin:16px}
+.dept-item{display:flex;align-items:center;padding:14px 16px;background:#fff;border-bottom:1px solid var(--gray-100);font-size:14px;cursor:pointer;transition:background .15s}
+.dept-item:active{background:var(--primary-light)}
+.dept-item:last-child{border-bottom:none;border-radius:0 0 var(--radius-sm) var(--radius-sm)}
+.dept-item:first-child{border-radius:var(--radius-sm) var(--radius-sm) 0 0}
+.dept-item .di-name{flex:1;font-weight:500}
+.dept-item .di-leader{color:var(--gray-500);font-size:13px}
+.dept-item .di-done{color:var(--success);font-size:12px;font-weight:600}
+/* Success */
+.success-page{text-align:center;padding:60px 20px}
+.success-icon{font-size:64px;margin-bottom:16px}
+.success-title{font-size:22px;font-weight:700;color:var(--success);margin-bottom:8px}
+.success-desc{font-size:14px;color:var(--gray-500)}
+.search-box{margin:16px 16px 0;padding:0}
+.search-box input{width:100%;padding:12px 16px;border:2px solid var(--gray-200);border-radius:var(--radius-sm);font-size:15px;font-family:inherit;outline:none}
+.search-box input:focus{border-color:var(--primary)}
+.hint{text-align:center;font-size:13px;color:var(--gray-400);padding:12px 16px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+let departments = [];
+let myAttend = '';
+let mySubChoice = '';
+let myDept = '';
+let submittedDepts = new Set();
+
+async function api(url, opts = {}) {
+  const res = await fetch(url, {
+    headers: {'Content-Type': 'application/json'},
+    ...opts,
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || '请求失败');
+  return data;
+}
+
+async function init() {
+  try {
+    const [deptRes, progressRes] = await Promise.all([
+      api('/api/departments'),
+      api('/api/progress')
+    ]);
+    departments = deptRes;
+    submittedDepts = new Set(progressRes.submitted.map(s => s.dept));
+    renderDeptList();
+  } catch(e) {
+    document.getElementById('app').innerHTML = '<div style="padding:40px;text-align:center;color:var(--danger)">加载失败: ' + e.message + '</div>';
+  }
+}
+
+function renderDeptList(filter) {
+  let list = departments;
+  if (filter) {
+    const kw = filter.toLowerCase();
+    list = departments.filter(d => d.dept.toLowerCase().includes(kw) || d.leader.toLowerCase().includes(kw));
+  }
+
+  let html = '<div class="header"><h1>会议回执填写</h1></div>';
+  html += '<div class="search-box"><input type="text" placeholder="搜索部门或负责人" oninput="onSearch(this.value)"></div>';
+  html += '<div class="hint">请选择您所在的部门</div>';
+
+  if (list.length === 0) {
+    html += '<div style="text-align:center;padding:40px;color:var(--gray-400)">未找到匹配的部门</div>';
+  } else {
+    html += '<div class="dept-list">';
+    list.forEach(d => {
+      const done = submittedDepts.has(d.dept);
+      html += '<div class="dept-item" onclick="selectDept(\'' + d.dept.replace(/'/g, "\\'") + '\')">';
+      html += '<div class="di-name">' + d.dept + '</div>';
+      html += '<div class="di-leader">' + d.leader + '</div>';
+      if (done) html += '<div class="di-done">已填写</div>';
+      html += '</div>';
+    });
+    html += '</div>';
+  }
+
+  document.getElementById('app').innerHTML = html;
+}
+
+function onSearch(val) { renderDeptList(val.trim()); }
+
+function selectDept(deptName) {
+  myDept = deptName;
+  myAttend = '';
+  mySubChoice = '';
+  const d = departments.find(d => d.dept === deptName);
+  renderFillForm(d);
+}
+
+function renderFillForm(d) {
+  let html = '<div class="header"><h1>' + d.dept + '</h1></div>';
+  html += '<div class="card">';
+  html += '<div style="text-align:center;margin-bottom:16px;font-size:14px;color:var(--gray-500)">&#128100; ' + d.leader + '</div>';
+  html += '<div class="form-label">负责人是否参会？</div>';
+  html += '<div class="radio-cards">';
+  html += '<div class="radio-card" id="rc-yes" onclick="pick(\'yes\')"><span class="rc-icon">&#9989;</span><div class="rc-label">参会</div></div>';
+  html += '<div class="radio-card" id="rc-no" onclick="pick(\'no\')"><span class="rc-icon">&#128221;</span><div class="rc-label">请假</div></div>';
+  html += '</div>';
+
+  html += '<div id="leave-sec" class="hidden" style="margin-top:20px">';
+  html += '<div class="form-label">请假原因</div>';
+  html += '<input class="form-input" id="f-reason" type="text" placeholder="请填写请假原因" maxlength="50">';
+  html += '<div style="margin-top:16px"><div class="form-label">是否派人代会？</div>';
+  html += '<div class="radio-cards">';
+  html += '<div class="radio-card" id="rc-sub-yes" onclick="pickSub(\'yes\')"><span class="rc-icon">&#129309;</span><div class="rc-label">派人代会</div></div>';
+  html += '<div class="radio-card" id="rc-sub-no" onclick="pickSub(\'no\')"><span class="rc-icon">&#128683;</span><div class="rc-label">不派人</div></div>';
+  html += '</div></div>';
+  html += '<div id="sub-sec" class="hidden" style="margin-top:12px"><div class="form-label">代会人姓名</div>';
+  html += '<input class="form-input" id="f-subname" type="text" placeholder="请填写代会人姓名" maxlength="10"></div>';
+  html += '</div></div>';
+
+  html += '<div style="padding:16px"><button class="btn btn-primary" onclick="submit()">确认提交</button></div>';
+  html += '<div style="padding:0 16px 32px;text-align:center"><a href="javascript:history.back()" style="color:var(--gray-400);font-size:14px;text-decoration:none">&#8592; 返回选择部门</a></div>';
+
+  document.getElementById('app').innerHTML = html;
+}
+
+function pick(v) {
+  myAttend = v;
+  document.getElementById('rc-yes').className = 'radio-card' + (v === 'yes' ? ' sel-yes' : '');
+  document.getElementById('rc-no').className = 'radio-card' + (v === 'no' ? ' sel-no' : '');
+  document.getElementById('leave-sec').classList.toggle('hidden', v !== 'no');
+}
+
+function pickSub(v) {
+  mySubChoice = v;
+  document.getElementById('rc-sub-yes').className = 'radio-card' + (v === 'yes' ? ' sel-yes' : '');
+  document.getElementById('rc-sub-no').className = 'radio-card' + (v === 'no' ? ' sel-no' : '');
+  document.getElementById('sub-sec').classList.toggle('hidden', v !== 'yes');
+}
+
+async function submit() {
+  if (!myAttend) { alert('请选择参会或请假'); return; }
+  const entry = { attend: myAttend, reason: '', substitute: '' };
+  if (myAttend === 'no') {
+    const reason = document.getElementById('f-reason').value.trim();
+    if (!reason) { alert('请填写请假原因'); return; }
+    entry.reason = reason;
+    if (mySubChoice === 'yes') {
+      const sub = document.getElementById('f-subname').value.trim();
+      if (!sub) { alert('请填写代会人姓名'); return; }
+      entry.substitute = sub;
+    }
+  }
+  try {
+    await api('/api/receipt/' + encodeURIComponent(myDept), { method: 'POST', body: entry });
+    renderSuccess();
+  } catch(e) { alert('提交失败: ' + e.message); }
+}
+
+function renderSuccess() {
+  document.getElementById('app').innerHTML =
+    '<div class="header"><h1>会议回执填写</h1></div>' +
+    '<div class="success-page">' +
+    '<div class="success-icon">&#9989;</div>' +
+    '<div class="success-title">提交成功</div>' +
+    '<div class="success-desc">' + myDept + ' 的回执已保存</div>' +
+    '</div>';
+}
+
+init();
+</script>
+</body>
+</html>
